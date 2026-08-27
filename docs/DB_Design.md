@@ -1,0 +1,239 @@
+1. ORGANITION TABLE
+   CREATE TABLE ORGANIZATIONS (
+   ID UUID PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
+   NAME VARCHAR(150) NOT NULL,
+   SLUG VARCHAR(100) NOT NULL UNIQUE,
+   EMAIL VARCHAR(255) NOT NULL UNIQUE,
+   PHONE VARCHAR(20),
+   WEBSITE VARCHAR(255),
+   LOGO_URL TEXT,
+   INDUSTRY VARCHAR(100),
+   IS_ACTIVE BOOLEAN NOT NULL DEFAULT TRUE,
+   CREATED_AT TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+   UPDATED_AT TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+   DELETED_AT TIMESTAMPTZ
+   );
+
+2. USERS TABLE
+   CREATE TABLE USERS (
+   ID UUID PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
+   FIRST_NAME VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(FIRST_NAME)) > 0),
+   MIDDLE_NAME VARCHAR(100),
+   LAST_NAME VARCHAR(100) NOT NULL CHECK (LENGTH(TRIM(LAST_NAME)) > 0),
+   EMAIL VARCHAR(255) NOT NULL UNIQUE,
+   PHONE_NUMBER VARCHAR(20),
+   PROFILE_PHOTO_URL TEXT,
+   JOB_TITLE VARCHAR(50),
+   PASSWORD_HASH TEXT NOT NULL,
+   EMAIL_VERIFIED BOOLEAN NOT NULL DEFAULT FALSE,
+   IS_ACTIVE BOOLEAN NOT NULL DEFAULT TRUE,
+   LAST_LOGIN_AT TIMESTAMPTZ,
+   CREATED_AT TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+   UPDATED_AT TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+   DELETED_AT TIMESTAMPTZ DEFAULT NULL,
+   TIMEZONE VARCHAR(100),
+   LANGUAGE VARCHAR(10)
+   )
+
+3. ROLES TABLE
+   CREATE TABLE ROLES (
+   ID UUID PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
+   ORGANIZATION_ID UUID NOT NULL,
+   NAME VARCHAR(100) NOT NULL,
+   DESCRIPTION TEXT,
+   IS_SYSTEM BOOLEAN NOT NULL DEFAULT FALSE,
+   CREATED_AT TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+   UPDATED_AT TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+   DELETED_AT TIMESTAMPTZ DEFAULT NULL,
+   CONSTRAINT FK_ROLES_ORGANIZATION FOREIGN KEY (ORGANIZATION_ID) REFERENCES ORGANIZATIONS (ID) ON DELETE CASCADE,
+   CONSTRAINT CHK_ROLE_NAME_NOT_EMPATY CHECK (LENGTH(TRIM(NAME)) > 0),
+   CONSTRAINT CHK_ROLE_ORG_NAME UNIQUE (ORGANIZATION_ID, NAME)
+   )
+
+4. ORGANIZATION_MEMBERS TABLE
+
+5. PERMISSIONS TABLE
+   CREATE TABLE PERMISSIONS (
+   ID UUID PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
+   KEY VARCHAR(100) NOT NULL UNIQUE,
+   DESCRIPTION TEXT,
+   MODULE VARCHAR(50) NOT NULL,
+   CREATED_AT TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+   UPDATED_AT TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+   )
+   CREATE INDEX IDX_PERMISSIONS_MODULE ON PERMISSIONS (DEFAULT)
+
+6. REFERESH TOKEN TABLE
+CREATE TABLE REFRESH_TOKENS (
+	ID UUID NOT NULL DEFAULT GEN_RANDOM_UUID(),
+	USER_ID UUID NOT NULL REFERENCES USERS (ID) ON DELETE CASCADE,
+	ORGANIZATION_ID UUID NOT NULL REFERENCES ORGANIZATIONS (ID) ON DELETE CASCADE,
+	TOKEN_HASH TEXT NOT NULL UNIQUE,
+	DEVICE_INFOR TEXT,
+	IP_ADDRESS TEXT,
+	IS_REVOKED BOOLEAN NOT NULL DEFAULT FALSE,
+	EXPIRES_AT TIMESTAMPTZ NOT NULL,
+	CREATED_AT TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	REVOKED_AT TIMESTAMPTZ
+);
+
+
+7. Leades
+CREATE TYPE LEAD_STATUS AS ENUM(
+	'new',
+	'connected',
+	'qualified',
+	'unqualified',
+	'converted',
+	'lost'
+);
+
+CREATE TABLE LEADS (
+	ID UUID PRIMARY KEY DEFAULT GEN_RANDOM_UUID(),
+	ORGANIZATION_ID UUID NOT NULL REFERENCES ORGANIZATIONS (ID) ON DELETE CASCADE,
+	ASSIGNED_TO UUID REFERENCES USERS (ID) ON DELETE SET NULL,
+	FIRST_NAME VARCHAR(150) NOT NULL,
+	LAST_NAME VARCHAR(100),
+	EMAIL VARCHAR(255),
+	PHONE VARCHAR(100),
+	COMPANY_NAME VARCHAR(255),
+	SOURCE VARCHAR(100),
+	STATUS LEAD_STATUS NOT NULL DEFAULT 'new',
+	CREATED_AT TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	UPDATED_AT TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	DELETED_AT TIMESTAMPTZ
+);
+
+
+8. Costomer
+CREATE TYPE customer_status AS ENUM ('active', 'inactive', 'churned');
+
+CREATE TABLE customers (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    lead_id UUID NOT NULL UNIQUE REFERENCES leads(id) ON DELETE RESTRICT,
+    assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100),
+    email VARCHAR(255),
+    phone VARCHAR(20),
+    company_name VARCHAR(255),
+    status customer_status NOT NULL DEFAULT 'active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ
+);
+
+9. Deals
+CREATE TYPE deal_stage AS ENUM ('prospecting', 'proposal_sent', 'negotiation', 'won', 'lost');
+
+CREATE TABLE deals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    customer_id UUID NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
+    title VARCHAR(255) NOT NULL,
+    amount NUMERIC(12, 2) NOT NULL,
+    currency VARCHAR(3) NOT NULL DEFAULT 'INR',
+    stage deal_stage NOT NULL DEFAULT 'prospecting',
+    expected_close_date DATE,
+    actual_close_date DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ
+);
+
+10. Activities
+CREATE TYPE activity_type AS ENUM ('call', 'email', 'meeting', 'note_logged', 'status_change');
+
+CREATE TABLE activities (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    lead_id UUID REFERENCES leads(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    deal_id UUID REFERENCES deals(id) ON DELETE CASCADE,
+    performed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    type activity_type NOT NULL,
+    description TEXT NOT NULL,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    CHECK (
+        (lead_id IS NOT NULL)::int +
+        (customer_id IS NOT NULL)::int +
+        (deal_id IS NOT NULL)::int = 1
+    )
+);
+
+11. Notes
+CREATE TABLE notes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    lead_id UUID REFERENCES leads(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    deal_id UUID REFERENCES deals(id) ON DELETE CASCADE,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ,
+
+    CHECK (
+        (lead_id IS NOT NULL)::int +
+        (customer_id IS NOT NULL)::int +
+        (deal_id IS NOT NULL)::int = 1
+    )
+);
+
+12. Tasks
+CREATE TYPE task_status AS ENUM ('pending', 'in_progress', 'completed', 'cancelled');
+CREATE TYPE task_priority AS ENUM ('low', 'medium', 'high');
+
+CREATE TABLE tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    lead_id UUID REFERENCES leads(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    deal_id UUID REFERENCES deals(id) ON DELETE CASCADE,
+    assigned_to UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    status task_status NOT NULL DEFAULT 'pending',
+    priority task_priority NOT NULL DEFAULT 'medium',
+    due_date TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ,
+
+    CHECK (
+        (lead_id IS NOT NULL)::int +
+        (customer_id IS NOT NULL)::int +
+        (deal_id IS NOT NULL)::int <= 1
+    )
+);
+
+CREATE INDEX idx_tasks_org ON tasks (organization_id);
+CREATE INDEX idx_tasks_assigned_to ON tasks (assigned_to);
+CREATE INDEX idx_tasks_status ON tasks (status);
+CREATE INDEX idx_tasks_due_date ON tasks (due_date);
+
+13. Audit Logs
+CREATE TABLE audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id UUID REFERENCES organizations(id) ON DELETE SET NULL,
+    performed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    action VARCHAR(100) NOT NULL,
+    entity_type VARCHAR(50) NOT NULL,
+    entity_id UUID,
+    old_values JSONB,
+    new_values JSONB,
+    ip_address INET,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_audit_logs_org ON audit_logs (organization_id);
+CREATE INDEX idx_audit_logs_performed_by ON audit_logs (performed_by);
+CREATE INDEX idx_audit_logs_entity ON audit_logs (entity_type, entity_id);
+CREATE INDEX idx_audit_logs_created_at ON audit_logs (created_at);

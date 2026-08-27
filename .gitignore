@@ -1,0 +1,39 @@
+# ─── Dependencies ───────────────────────────────────────────────────────────
+node_modules/
+
+# ─── Environment variables ──────────────────────────────────────────────────
+# These contain DB passwords, JWT secrets, API keys — NEVER commit these
+.env
+.env.local
+.env.development
+.env.production
+.env.staging
+
+# ─── Logs ───────────────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ─── OS generated files ─────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+Thumbs.db
+ehthumbs.db
+
+# ─── Editor / IDE ────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ─── Build outputs ───────────────────────────────────────────────────────────
+.next/
+dist/
+build/
+out/
+
+# ─── Misc ────────────────────────────────────────────────────────────────────
+*.pem
+.turbo/
