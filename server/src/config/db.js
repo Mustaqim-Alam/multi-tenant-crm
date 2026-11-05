@@ -1,0 +1,31 @@
+"use strict";
+
+const { Pool } = require("pg");
+
+const env = require("./env")
+
+const db = new Pool({
+  connectionString: env.databaseUrl,
+  max: 10, // maximum number of clients in the pool
+  idleTimeoutMillis: 30000, // close idle clients after 30 seconds
+  connectionTimeoutMillis: 2000, // return an error if unable to establish a connection within 2 seconds
+});
+
+db.connect((err, client, done) => {
+  if (err) {
+    // check for connection errors
+    console.error("❌ Error connecting to the database", err);
+    process.exit(1);
+  }
+  client.query("SELECT NOW()", (err, res) => {
+    // test query to check if the connection is working
+    done();
+    if (err) {
+      console.error("❌ Error executing test query", err);
+      process.exit(1);
+    }
+    console.log("✅ Database connection established at", res.rows[0].now); // log the current timestamp from the database to confirm the connection is working
+  });
+});
+
+module.exports = db;

@@ -2,16 +2,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Loads .env and validates that every required variable is present.
 // Import this at the very top of server.js — before anything else.
-//
-// WHY crash on missing vars?
-// A missing JWT_ACCESS_SECRET means auth silently breaks for every user.
-// A missing DATABASE_URL means every DB query throws. Better to crash loudly
-// at startup than fail mysteriously mid-request in production.
 // ─────────────────────────────────────────────────────────────────────────────
 
 'use strict';
 
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 const required = [
   'DATABASE_URL',
