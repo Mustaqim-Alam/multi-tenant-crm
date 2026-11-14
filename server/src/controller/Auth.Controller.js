@@ -1,4 +1,5 @@
-const authService = require("../auth.service");
+const authService = require("../modules/Auth/auth.service");
+const signUpService = require("../modules/Auth/signup.service");
 
 const REFRESH_TOKEN_NAME = "refresh-token";
 const REFRESH_COOKIE_OPTIONS = {
@@ -14,7 +15,9 @@ async function login(req, res, next) {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
-      return res.status(400).json({ message: "Email and password are required" });
+      return res
+        .status(400)
+        .json({ message: "Email and password are required" });
     }
 
     const result = await authService.login({
@@ -46,7 +49,9 @@ async function login(req, res, next) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
     if (error.message === "USER_NOT_MEMBER_OF_ANY_ORGANIZATION") {
-      return res.status(403).json({ message: "User does not belong to any organization" });
+      return res
+        .status(403)
+        .json({ message: "User does not belong to any organization" });
     }
     return next(error);
   }
@@ -86,7 +91,9 @@ async function selectOrg(req, res, next) {
 // Refresh the access token using the refresh token stored in the cookie
 async function refreshToken(req, res, next) {
   try {
-    const rawRefreshToken = req.cookies ? req.cookies[REFRESH_TOKEN_NAME] : null;
+    const rawRefreshToken = req.cookies
+      ? req.cookies[REFRESH_TOKEN_NAME]
+      : null;
     if (!rawRefreshToken) {
       return res.status(401).json({ message: "Refresh token not found" });
     }
@@ -109,7 +116,9 @@ async function refreshToken(req, res, next) {
 // Logout the user by revoking the refresh token and clearing the cookie
 async function logout(req, res, next) {
   try {
-    const rawRefreshToken = req.cookies ? req.cookies[REFRESH_TOKEN_NAME] : null;
+    const rawRefreshToken = req.cookies
+      ? req.cookies[REFRESH_TOKEN_NAME]
+      : null;
 
     if (rawRefreshToken) {
       await authService.logout({ rawRefreshToken });
@@ -122,9 +131,58 @@ async function logout(req, res, next) {
   }
 }
 
+async function signup(req, res, next) {
+  try {
+    const { firstName, lastName, email, password, organizationName } = req.body;
+
+    if (!firstName || !email || !password || !organizationName) {
+      return res.status(400).json({
+        error: "FirstName, email, Password and organizationName are required",
+      });
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return res
+        .status(400)
+        .json({ error: "Password must be at least 8 characters" });
+    }
+
+    const result = await signUpService.registerOrganization({
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      password: password,
+      organizationName: organizationName,
+      deviceInfo: req.headers["user-agent"],
+      ipAddress: req.ip,
+    });
+
+    res.cookie(REFRESH_TOKEN_NAME, result.refreshToken, REFRESH_COOKIE_OPTIONS);
+    res.status(200).json({
+      accessToken: result.accessToken,
+      user: result.user,
+      orgId: result.organizationId,
+      organizationName: organizationName,
+    });
+  } catch (error) {
+    if (error.message === "EMAIL_TAKEN") {
+      return res.status(409).json({
+        message: "An account or organization with this email already exists! Please login.",
+      });
+    }
+    if (error.message === "SLUG_TAKEN") {
+      return res.status(409).json({
+        message: "An organization with this name already exists. Please choose another name.",
+      });
+    }
+    return next(error);
+  }
+}
+
 module.exports = {
   login,
   selectOrg,
   refreshToken,
   logout,
+  signup,
 };

@@ -12,7 +12,7 @@ const AppError = require("./utils/AppError");
 
 const app = express();
 
-// Security HTTP headers
+// Security HTTP headers enabled with Helmet middleware
 app.use(helmet());
 
 // Enable CORS with client origin and credentials (cookies)
@@ -34,6 +34,13 @@ app.use(cookieParser());
 app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
 });
+
+//logging all requests 
+app.use((req, res, next)=>{
+  console.log(  `➡️ ${req.method} request to ${req.originalUrl}` );
+  next();
+});
+
 
 // Mount modular routes
 app.use("/api/auth", authRoutes);

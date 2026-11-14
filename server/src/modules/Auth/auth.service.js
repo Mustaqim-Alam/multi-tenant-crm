@@ -1,13 +1,15 @@
-const authRepository = require("./modules/Auth/auth.repository");
+const authRepository = require("./auth.repository");
 const {
   comparePassword,
   hashToken,
   generateRandomToken,
-} = require("./lib/hash");
-const { signAccessToken } = require("./lib/jwt");
-const AppError = require("./utils/AppError");
+} = require("../../lib/hash");
+const { signAccessToken } = require("../../lib/jwt");
+const AppError = require("../../utils/AppError");
+const crypto = require("crypto");
+const env = require("../../config/env");
 
-const REFRESH_TOKEN_DAYS = 30;
+
 
 // Login function that authenticates a user and issues a session or prompts for organization selection if multiple memberships exist.
 async function login({ email, password, deviceInfo, ipAddress }) {
@@ -94,8 +96,9 @@ async function issueSession({ userId, orgId, deviceInfo, ipAddress }) {
   const tokenHash = hashToken(rawRefreshToken);
 
   // Set expiration date for the refresh token
+  const refreshDays = parseInt(env.jwtRefreshExpiresIn, 10) || 30;
   const expiresAt = new Date(
-    Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000,
+    Date.now() + refreshDays * 24 * 60 * 60 * 1000,
   );
 
   await authRepository.storeRefreshToken({

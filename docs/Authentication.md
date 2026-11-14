@@ -2,13 +2,14 @@
 
 ## 1. Overview & Architecture
 
-The application uses a **Multi-Tenant Dual-Token Authentication System** built for high security, token revocation capability, and seamless user experience across multiple organizations.
+The application uses a **Multi-Tenant Dual-Token Authentication System** built for high security, tenant data isolation, and seamless user onboarding across multiple organizations.
 
 In our multi-tenant model:
 * A **User** represents a global human identity (email + password hash).
-* An **Organization** represents an isolated tenant (a company).
+* An **Organization** represents an isolated tenant workspace (a company).
 * An **Organization Member** connects a user to an organization with a designated role.
-* A user can belong to **zero, one, or multiple organizations**.
+* **Roles & Permissions**: Role-Based Access Control (RBAC) with default system roles (`Owner`, `Admin`, `Member`) and 32 granular permissions.
+* A user can belong to **one or multiple organizations** and easily select or switch workspaces.
 
 ---
 
@@ -17,7 +18,7 @@ In our multi-tenant model:
 | Token Type | Lifetime | Delivery & Storage | Contained Data | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
 | **Access Token** | 15 Minutes | JSON Response body → Client memory (`Authorization: Bearer <token>`) | `userId`, `orgId` | Authenticates short-term API requests without querying the DB on every request. |
-| **Refresh Token** | 30 Days | Secure `httpOnly` Cookie (`/api/auth`) | 64-character random hex secret | Renews expired access tokens. Hashed (SHA-256) before storing in the database. |
+| **Refresh Token** | 7–30 Days | Secure `httpOnly` Cookie (`/api/auth`) | 64-character random hex secret | Renews expired access tokens. Hashed (SHA-256) before storing in the database. |
 
 ### Why This Design?
 1. **XSS Protection**: The long-lived refresh token is stored in an `httpOnly`, `sameSite="strict"` cookie. JavaScript in the browser cannot read or steal it.
@@ -28,7 +29,53 @@ In our multi-tenant model:
 
 ## 3. Core Workflows & Lifecycles
 
-### Flow A: Login (Single Organization vs Multi-Organization)
+### Flow A: Tenant Onboarding / Signup (Slack Model)
+
+In our model, a company never registers alone—a person signs up to create a workspace for their company and immediately becomes the **Owner**. The entire setup runs in an **atomic 5-step transaction**:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant Controller as Auth.Controller
+    participant SignUpService as signup.service
+    participant Repo as auth.repository
+    participant AuthService as auth.service
+    participant DB as PostgreSQL
+
+    Client->>Controller: POST /api/auth/signup { firstName, lastName, email, password, organizationName }
+    Controller->>SignUpService: registerOrganization({ ... })
+    SignUpService->>SignUpService: Normalize email, hash password, generate unique slug
+    
+    rect rgb(240, 248, 255)
+        Note over SignUpService,DB: Atomic Database Transaction (withTransaction)
+        SignUpService->>Repo: createUser(client, { firstName, lastName, email, passwordHash })
+        Repo->>DB: INSERT INTO users ... RETURNING id, first_name, last_name, email
+        SignUpService->>Repo: createOrganization(client, { name, slug, email })
+        Repo->>DB: INSERT INTO organizations ... RETURNING id, name, slug
+        SignUpService->>Repo: createSystemRole(client, Owner)
+        Repo->>DB: INSERT INTO roles ...
+        SignUpService->>Repo: grantAllPermissions(client, ownerRoleId)
+        Repo->>DB: INSERT INTO role_permissions (All 32 permissions)
+        SignUpService->>Repo: createSystemRole(client, Admin)
+        SignUpService->>Repo: grantAllPermissionsExcept(client, adminRoleId, ['organizations.delete'])
+        SignUpService->>Repo: createSystemRole(client, Member)
+        SignUpService->>Repo: grantPermissionsByKeys(client, memberRoleId, [crmPermissions])
+        SignUpService->>Repo: addMember(client, { orgId, userId, roleId: ownerRoleId })
+        Repo->>DB: INSERT INTO organization_members
+    end
+
+    SignUpService->>AuthService: issueSession({ userId, orgId, deviceInfo, ipAddress })
+    AuthService->>Repo: storeRefreshToken({ tokenHash, expiresAt, ... })
+    Repo->>DB: INSERT INTO refresh_tokens
+    AuthService-->>SignUpService: { accessToken, refreshToken, organizationId }
+    SignUpService-->>Controller: { accessToken, refreshToken, organization, user }
+    Controller->>Client: Set-Cookie: refresh-token (httpOnly) + 200 { accessToken, user, orgId, organizationName }
+```
+
+---
+
+### Flow B: Login (Single Organization vs Multi-Organization)
 
 ```mermaid
 sequenceDiagram
@@ -66,9 +113,7 @@ sequenceDiagram
 
 ---
 
-### Flow B: Selecting an Organization (Multi-Org Users)
-
-When a user belongs to more than one company, the client prompts them to pick an organization, then calls `/api/auth/select-org`:
+### Flow C: Selecting an Organization (Multi-Org Users)
 
 ```mermaid
 sequenceDiagram
@@ -98,9 +143,7 @@ sequenceDiagram
 
 ---
 
-### Flow C: Silent Access Token Refresh
-
-When an access token expires (after 15 minutes), the client automatically requests a new access token without requiring the user to re-enter credentials:
+### Flow D: Silent Access Token Refresh
 
 ```mermaid
 sequenceDiagram
@@ -130,7 +173,7 @@ sequenceDiagram
 
 ---
 
-### Flow D: Logout
+### Flow E: Logout
 
 ```mermaid
 sequenceDiagram
@@ -173,24 +216,60 @@ sequenceDiagram
 
 ## 5. API Endpoints Reference
 
-### 1. Login
+### 1. Signup / Register Organization
+* **Method**: `POST`
+* **Path**: `/api/auth/signup`
+* **Request Body**:
+  ```json
+  {
+    "firstName": "Rahul",
+    "lastName": "Sharma",
+    "email": "rahul@acmecorp.com",
+    "password": "SecurePassword123",
+    "organizationName": "Acme Corp"
+  }
+  ```
+* **Response**:
+  * **Status**: `200 OK`
+  * **Cookie**: `refresh-token=<token>; HttpOnly; SameSite=Strict; Path=/api/auth`
+  * **Body**:
+    ```json
+    {
+      "accessToken": "eyJhbGciOi...",
+      "user": {
+        "id": "u1v2w3x4-...",
+        "first_name": "Rahul",
+        "last_name": "Sharma",
+        "email": "rahul@acmecorp.com"
+      },
+      "orgId": "o1p2q3r4-...",
+      "organizationName": "Acme Corp"
+    }
+    ```
+* **Error Responses**:
+  * `400 Bad Request`: Missing required fields or password under 8 characters.
+  * `409 Conflict`: `"An account or organization with this email already exists! Please login."`
+
+---
+
+### 2. Login
 * **Method**: `POST`
 * **Path**: `/api/auth/login`
 * **Request Body**:
   ```json
   {
-    "email": "user@example.com",
+    "email": "rahul@acmecorp.com",
     "password": "SecurePassword123"
   }
   ```
 * **Response (Single Organization)**:
   * **Status**: `200 OK`
-  * **Cookie**: `refresh-token=<hash>; HttpOnly; SameSite=Strict; Path=/api/auth`
+  * **Cookie**: `refresh-token=<token>; HttpOnly; SameSite=Strict; Path=/api/auth`
   * **Body**:
     ```json
     {
       "accessToken": "eyJhbGciOi...",
-      "organizationId": "a1b2c3d4-..."
+      "organizationId": "o1p2q3r4-..."
     }
     ```
 * **Response (Multiple Organizations - Selection Required)**:
@@ -204,13 +283,13 @@ sequenceDiagram
         {
           "id": "org-uuid-1",
           "name": "Acme Corp",
-          "slug": "acme",
+          "slug": "acme-corp",
           "role": "Owner"
         },
         {
           "id": "org-uuid-2",
           "name": "Beta LLC",
-          "slug": "beta",
+          "slug": "beta-llc",
           "role": "Sales Rep"
         }
       ]
@@ -219,7 +298,7 @@ sequenceDiagram
 
 ---
 
-### 2. Select Organization
+### 3. Select Organization
 * **Method**: `POST`
 * **Path**: `/api/auth/select-org`
 * **Request Body**:
@@ -231,7 +310,7 @@ sequenceDiagram
   ```
 * **Response**:
   * **Status**: `200 OK`
-  * **Cookie**: `refresh-token=<hash>; HttpOnly; SameSite=Strict; Path=/api/auth`
+  * **Cookie**: `refresh-token=<token>; HttpOnly; SameSite=Strict; Path=/api/auth`
   * **Body**:
     ```json
     {
@@ -242,7 +321,7 @@ sequenceDiagram
 
 ---
 
-### 3. Refresh Access Token
+### 4. Refresh Access Token
 * **Method**: `POST`
 * **Path**: `/api/auth/refresh-token`
 * **Headers**: `Cookie: refresh-token=<token>` (attached automatically by browser)
@@ -257,7 +336,7 @@ sequenceDiagram
 
 ---
 
-### 4. Logout
+### 5. Logout
 * **Method**: `POST`
 * **Path**: `/api/auth/logout`
 * **Headers**: `Cookie: refresh-token=<token>`
@@ -279,14 +358,17 @@ sequenceDiagram
 server/src/
 ├── config/
 │   ├── env.js                      # Environment loader & strict validator
-│   └── db.js                       # PostgreSQL Pool connection
+│   ├── db.js                       # PostgreSQL Pool connection & withTransaction
+│   └── defaultRoles.js             # Default system roles (Owner, Admin, Member) & permissions
 ├── lib/
 │   ├── hash.js                     # Bcrypt password hashing & crypto SHA-256 tokens
 │   ├── jwt.js                      # JWT Access Token signing & verification
 │   └── db.js                       # DB query helper with transaction support
 ├── modules/
 │   └── Auth/
-│       └── auth.repository.js      # Raw SQL queries for users, orgs & refresh tokens
+│       ├── auth.repository.js      # Raw SQL queries for users, orgs & refresh tokens
+│       ├── auth.service.js         # Login, org selection, token refresh & logout logic
+│       └── signup.service.js       # Atomic 5-step tenant registration transaction
 ├── controller/
 │   └── Auth.Controller.js          # Express request/response handler & cookies
 ├── middleware/
@@ -297,7 +379,6 @@ server/src/
 │   └── Auth.routes.js              # Auth route definitions
 ├── utils/
 │   └── AppError.js                 # Operational error class with HTTP status codes
-├── auth.service.js                 # Business logic (tokens, org selection, verification)
 ├── app.js                          # Express application configuration & middleware
 └── server.js                       # HTTP server entry point with graceful shutdown
 ```

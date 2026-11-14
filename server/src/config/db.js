@@ -2,7 +2,7 @@
 
 const { Pool } = require("pg");
 
-const env = require("./env")
+const env = require("./env");
 
 const db = new Pool({
   connectionString: env.databaseUrl,
@@ -28,4 +28,29 @@ db.connect((err, client, done) => {
   });
 });
 
+/**
+ * Runs `callback` inside a database transaction.
+ *
+ * IMPORTANT: every query inside the callback must use the `client`
+ * it receives, NOT pool.query(). pool.query() grabs a random connection
+ * from the pool, so it would run OUTSIDE your transaction and would not
+ * be rolled back if something fails. This is the #1 transaction bug
+ * in node-postgres code.
+ */
+async function withTransaction(callback) {
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await callback(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = db;
+module.exports.withTransaction = withTransaction;

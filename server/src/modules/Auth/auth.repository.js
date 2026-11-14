@@ -1,9 +1,101 @@
 const db = require("../../config/db");
 
+// Create a new user in the database with the provided details and return the created user
+async function createUser(
+  client,
+  { firstName, lastName, email, passwordHash },
+) {
+  const { rows } = await client.query(
+    `INSERT INTO users (first_name, last_name, email, password_hash)
+    VALUES($1, $2, $3, $4)
+    RETURNING id, first_name, last_name, email
+    `,
+    [firstName, lastName || null, email, passwordHash],
+  );
+
+  return rows[0];
+}
+
+// Check if a given organization slug already exists in the database
+async function slugExists(client, slug) {
+  const { rows } = await client.query(
+    `SELECT 1 FROM organizations WHERE slug = $1`,
+    [slug],
+  );
+  // Return true if the slug exists, false otherwise
+  return rows.length > 0;
+}
+
+// create a new organization in the database and return the created organization
+async function createOrganization(client, { name, slug, email }) {
+  const { rows } = await client.query(
+    `INSERT INTO organizations (name, slug, email)
+    VALUES ($1, $2, $3)
+    RETURNING id, name, slug`,
+    [name, slug, email],
+  );
+
+  return rows[0];
+}
+
+// create a new role in the database for a specific organization and return the created role
+async function createSystemRole(client, { name, orgId, description }) {
+  const { rows } = await client.query(
+    `INSERT INTO roles (name, organization_id, description, is_system)
+    VALUES ($1, $2, $3, $4)
+    RETURNING id
+    `,
+    [name, orgId, description, true],
+  );
+
+  return rows[0];
+}
+
+// One set-based query each (no JS loop): copies matching permission rows
+// into role_permissions in a single round trip.
+
+async function grantAllPermissions(client, roleId) {
+  const actualRoleId = typeof roleId === "object" ? roleId.id : roleId;
+  await client.query(
+    `INSERT INTO role_permissions (role_id, permission_id)
+     SELECT $1, id FROM permissions`,
+    [actualRoleId],
+  );
+}
+
+async function grantAllPermissionsExcept(client, roleId, excludedKeys) {
+  const actualRoleId = typeof roleId === "object" ? roleId.id : roleId;
+  await client.query(
+    `INSERT INTO role_permissions (role_id, permission_id)
+     SELECT $1, id FROM permissions
+     WHERE key <> ALL($2::text[])`, // Use ALL operator to exclude specific keys
+    [actualRoleId, excludedKeys],
+  );
+}
+
+async function grantPermissionsByKeys(client, roleId, keys) {
+  const actualRoleId = typeof roleId === "object" ? roleId.id : roleId;
+  await client.query(
+    `INSERT INTO role_permissions (role_id, permission_id)
+     SELECT $1, id FROM permissions
+     WHERE key = ANY($2::text[])`,
+    [actualRoleId, keys],
+  );
+}
+
+async function addMember(client, { orgId, userId, roleId }) {
+  const actualRoleId = typeof roleId === "object" ? roleId.id : roleId;
+  await client.query(
+    `INSERT INTO organization_members (organization_id, user_id, role_id)
+     VALUES ($1, $2, $3)`,
+    [orgId, userId, actualRoleId],
+  );
+}
+
 // Find a user by email in the database
 async function findUserByEmail(email) {
   const { rows } = await db.query(
-    `SELECT id, name, email, password_hash, is_active 
+    `SELECT id,  email, password_hash,  is_active 
     FROM users 
     WHERE email = $1 AND deleted_at IS null`,
     [email],
@@ -92,6 +184,14 @@ async function getUserPermissionInOrg(userId, orgId) {
 }
 
 module.exports = {
+  createUser,
+  slugExists,
+  createOrganization,
+  createSystemRole,
+  grantAllPermissions,
+  grantAllPermissionsExcept,
+  grantPermissionsByKeys,
+  addMember,
   findUserByEmail,
   getUserMembership,
   isUserMemberOfOrg,

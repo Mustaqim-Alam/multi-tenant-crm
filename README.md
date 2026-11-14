@@ -52,17 +52,21 @@ Saas-crm/
 │   │   └── seed.js                 # Seed runner
 │   ├── src/
 │   │   ├── config/                 # Environment & PG pool config
+│   │   │   ├── env.js
+│   │   │   ├── db.js
+│   │   │   └── defaultRoles.js     # Default system roles & permission sets
 │   │   ├── controller/             # Request/response handlers
 │   │   │   └── Auth.Controller.js
 │   │   ├── lib/                    # JWT, Bcrypt & Database transaction helpers
 │   │   ├── middleware/             # Authenticate, Authorize & ErrorHandler
 │   │   ├── modules/
 │   │   │   └── Auth/
-│   │   │       └── auth.repository.js # PostgreSQL SQL queries
+│   │   │       ├── auth.repository.js # PostgreSQL SQL queries
+│   │   │       ├── auth.service.js    # Login, select-org, refresh & logout
+│   │   │       └── signup.service.js  # 5-step tenant registration transaction
 │   │   ├── routes/                 # Express route definitions
 │   │   │   └── Auth.routes.js
 │   │   ├── utils/                  # AppError class
-│   │   ├── auth.service.js         # Core business logic
 │   │   ├── app.js                  # Express application setup
 │   │   └── server.js               # Server boot & graceful shutdown
 │   ├── .env.example
@@ -76,6 +80,7 @@ Saas-crm/
 
 | Method | Endpoint | Description | Auth Required |
 | :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/signup` | Create tenant workspace (User + Org + Roles + Membership) | No |
 | `POST` | `/api/auth/login` | Authenticate user; returns tokens or org selection list | No |
 | `POST` | `/api/auth/select-org` | Select active org when belonging to multiple orgs | No |
 | `POST` | `/api/auth/refresh-token` | Exchange refresh token cookie for a new access token | Cookie |

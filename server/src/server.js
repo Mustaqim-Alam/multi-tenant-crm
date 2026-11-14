@@ -5,7 +5,9 @@ const db = require("./config/db");
 const app = require("./app");
 
 const server = app.listen(env.port, () => {
-  console.log(`🚀 SaaS CRM Server running on port ${env.port} in ${env.nodeEnv} mode`);
+  console.log(
+    `🚀 SaaS CRM Server running on port ${env.port} in ${env.nodeEnv} mode`,
+  );
 });
 
 // Handle unhandled promise rejections
