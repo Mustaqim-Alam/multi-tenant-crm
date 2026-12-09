@@ -2,7 +2,11 @@
 -- Dependency: organizations, leads, users
 -- A converted lead — every customer MUST trace back to exactly one lead.
 
-CREATE TYPE IF NOT EXISTS customer_status AS ENUM ('active', 'inactive', 'churned');
+-- Postgres has no CREATE TYPE IF NOT EXISTS: ignore "already exists" so the file can re-run
+DO $$ BEGIN
+    CREATE TYPE customer_status AS ENUM ('active', 'inactive', 'churned');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS customers (
     id              UUID            PRIMARY KEY DEFAULT gen_random_uuid(),

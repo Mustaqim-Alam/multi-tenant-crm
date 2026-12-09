@@ -14,6 +14,12 @@ function authenticate(req, res, next) {
 
   try {
     const payload = verifyAccessToken(token);
+
+    // Reject pre-auth (org selection) tokens and tokens without an org context
+    if (payload.purpose || !payload.orgId) {
+      return res.status(401).json({ message: "Invalid or expired access token" });
+    }
+
     req.user = {
       userId: payload.userId,
       orgId: payload.orgId,

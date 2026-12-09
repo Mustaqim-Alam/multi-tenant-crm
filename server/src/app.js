@@ -9,6 +9,7 @@ const env = require("./config/env");
 const authRoutes = require("./routes/Auth.routes");
 const errorHandler = require("./middleware/errorHandler");
 const AppError = require("./utils/AppError");
+const inviteRoutes = require("./routes/Invitation.routes")
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use((req, res, next)=>{
 
 // Mount modular routes
 app.use("/api/auth", authRoutes);
+app.use("/api/invite", inviteRoutes)
 
 // Catch unhandled 404 routes (Express 5 compatible catch-all middleware)
 app.use((req, res, next) => {

@@ -2,9 +2,13 @@
 -- Dependency: organizations, leads, customers, deals, users
 -- Immutable interaction log. Must attach to EXACTLY ONE of lead/customer/deal.
 
-CREATE TYPE IF NOT EXISTS activity_type AS ENUM (
+-- Postgres has no CREATE TYPE IF NOT EXISTS: ignore "already exists" so the file can re-run
+DO $$ BEGIN
+    CREATE TYPE activity_type AS ENUM (
     'call', 'email', 'meeting', 'note_logged', 'status_change'
 );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS activities (
     id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -25,6 +29,7 @@ CREATE TABLE IF NOT EXISTS activities (
 -- This is the strict multi-parent linking pattern — real FK integrity, not a loose
 -- polymorphic (related_to_type + related_to_id) approach.
 -- Casting to int: NULL::int = 0, NOT NULL::int = 1. Sum must equal 1.
+ALTER TABLE activities DROP CONSTRAINT IF EXISTS chk_activities_single_parent;
 ALTER TABLE activities ADD CONSTRAINT chk_activities_single_parent
     CHECK (
         (lead_id IS NOT NULL)::int +

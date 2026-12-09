@@ -2,9 +2,13 @@
 -- Dependency: organizations, customers, users
 -- An active sale with an existing customer. Deals ONLY attach to customers (not leads).
 
-CREATE TYPE IF NOT EXISTS deal_stage AS ENUM (
+-- Postgres has no CREATE TYPE IF NOT EXISTS: ignore "already exists" so the file can re-run
+DO $$ BEGIN
+    CREATE TYPE deal_stage AS ENUM (
     'prospecting', 'proposal_sent', 'negotiation', 'won', 'lost'
 );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS deals (
     id                  UUID        PRIMARY KEY DEFAULT gen_random_uuid(),

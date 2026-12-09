@@ -11,7 +11,7 @@ async function comparePassword(plainPassword, hashedPassword) {
   return await bcrypt.compare(plainPassword, hashedPassword);
 }
 
-// Hash a token using SHA-256 using the crypto module
+// Hashes a token using SHA-256 and returns the hexadecimal representation 
 function hashToken(rowToken) {
   return crypto.createHash("sha256").update(rowToken).digest("hex");
 }

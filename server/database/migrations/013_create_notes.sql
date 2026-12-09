@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS notes (
     deleted_at      TIMESTAMPTZ
 );
 
+ALTER TABLE notes DROP CONSTRAINT IF EXISTS chk_notes_single_parent;
 ALTER TABLE notes ADD CONSTRAINT chk_notes_single_parent
     CHECK (
         (lead_id IS NOT NULL)::int +

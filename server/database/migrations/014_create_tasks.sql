@@ -3,11 +3,19 @@
 -- To-dos and follow-ups. CAN be standalone (no parent required).
 -- Key difference from activities/notes: CHECK uses <= 1, not = 1.
 
-CREATE TYPE IF NOT EXISTS task_status AS ENUM (
+-- Postgres has no CREATE TYPE IF NOT EXISTS: ignore "already exists" so the file can re-run
+DO $$ BEGIN
+    CREATE TYPE task_status AS ENUM (
     'pending', 'in_progress', 'completed', 'cancelled'
 );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
-CREATE TYPE IF NOT EXISTS task_priority AS ENUM ('low', 'medium', 'high');
+-- Postgres has no CREATE TYPE IF NOT EXISTS: ignore "already exists" so the file can re-run
+DO $$ BEGIN
+    CREATE TYPE task_priority AS ENUM ('low', 'medium', 'high');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS tasks (
     id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -31,6 +39,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 
 -- <= 1 (not = 1): zero parents is allowed (standalone task), but two at once is not.
 -- This is the one intentional difference from the activities/notes pattern.
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS chk_tasks_max_one_parent;
 ALTER TABLE tasks ADD CONSTRAINT chk_tasks_max_one_parent
     CHECK (
         (lead_id IS NOT NULL)::int +

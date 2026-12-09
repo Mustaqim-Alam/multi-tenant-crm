@@ -2,9 +2,13 @@
 -- Dependency: organizations, users
 -- Entry point of the CRM pipeline: Lead → Customer → Deal
 
-CREATE TYPE IF NOT EXISTS lead_status AS ENUM (
+-- Postgres has no CREATE TYPE IF NOT EXISTS: ignore "already exists" so the file can re-run
+DO $$ BEGIN
+    CREATE TYPE lead_status AS ENUM (
     'new', 'contacted', 'qualified', 'unqualified', 'converted', 'lost'
 );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 CREATE TABLE IF NOT EXISTS leads (
     id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),

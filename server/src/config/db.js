@@ -8,7 +8,7 @@ const db = new Pool({
   connectionString: env.databaseUrl,
   max: 10, // maximum number of clients in the pool
   idleTimeoutMillis: 30000, // close idle clients after 30 seconds
-  connectionTimeoutMillis: 2000, // return an error if unable to establish a connection within 2 seconds
+  connectionTimeoutMillis: 10000, // 10 seconds timeout to prevent premature timeouts on startup
 });
 
 db.connect((err, client, done) => {

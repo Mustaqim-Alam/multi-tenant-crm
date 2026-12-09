@@ -29,4 +29,4 @@ function authorize(requiredPermission) {
   };
 }
 
-module.exports = authorize;
+module.exports = authorize ;
