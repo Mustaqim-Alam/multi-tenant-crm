@@ -14,7 +14,7 @@ export type Me = {
   permissions: string[];
 };
 
-export type OrgOptions = {
+export type OrgOption = {
   id: string;
   name: string;
   slug: string;
@@ -24,7 +24,7 @@ export type OrgOptions = {
 export type LoginResponse =
   | {
       requireOrgSelection: true;
-      organization: OrgOptions[];
+      organizations: OrgOption[];
       preAuthToken: string;
     }
   | {

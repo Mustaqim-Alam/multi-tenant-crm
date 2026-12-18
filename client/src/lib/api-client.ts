@@ -19,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-// Single flight: if 5 requests get a 401 at the smae, they all wait for
+// Single flight: if 5 requests get a 401 at the same, they all wait for
 // ONE refresh call. the server rotated the refresh token on every use, so two
 // parallel refreshes would make the second one fail and log the user out
 
