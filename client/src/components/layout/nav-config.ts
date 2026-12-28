@@ -5,26 +5,19 @@ import {
   Handshake,
   ListTodo,
   UserCheck,
-  LucideIcon,
+  type LucideIcon,
 } from "lucide-react";
-
 
 export type NavItem = {
   title: string;
   href: string;
   icon: LucideIcon;
   permission?: string; //No permission = everyone sees it
-}
+};
 
-export const navItems : NavItem[] = [
-  { title: "Dashboard", href: "", icon: LayoutDashboard },
-  { title: "Users", href: "", icon: Users, permission: "leads.read" },
-  {
-    title: "Settings",
-    href: "/settings/members",
-    icon: Settings,
-    permission: "members.invite",
-  },
+export const navItems: NavItem[] = [
+  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Leads", href: "/leads", icon: Users, permission: "leads.read" },
   {
     title: "Customers",
     href: "/customers",
@@ -38,4 +31,10 @@ export const navItems : NavItem[] = [
     permission: "deals.read",
   },
   { title: "Tasks", href: "/tasks", icon: ListTodo, permission: "tasks.read" },
+  {
+    title: "Settings",
+    href: "/settings/members",
+    icon: Settings,
+    permission: "members.invite",
+  },
 ];

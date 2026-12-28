@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { siteConfig } from "@/config/site";
 import { useAuth } from "@/features/auth/auth-provider";
 import { api, ApiError } from "@/lib/api-client";
 import type { LoginResponse } from "@/types/api";
@@ -77,7 +78,7 @@ export function LoginForm() {
     <Card>
       <CardHeader>
         <CardTitle>Log in</CardTitle>
-        <CardDescription>Welcome back to Dealvine</CardDescription>
+        <CardDescription>Welcome back to {siteConfig.name}</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit(onSubmit)}>
         <CardContent className="space-y-4">

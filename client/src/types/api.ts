@@ -1,10 +1,12 @@
+export type User = {
+  id: string;
+  firstName: string;
+  lastName: string | null;
+  email: string;
+}
+
 export type Me = {
-  user: {
-    id: string;
-    firstName: string;
-    lastName: string | null;
-    email: string;
-  };
+  user: User
   organization: {
     id: string;
     name: string;
@@ -28,10 +30,17 @@ export type LoginResponse =
       preAuthToken: string;
     }
   | {
-      requireOrgSelection: false;
+      requireOrgSelection?: false; // the server leaves this field out for single-org logins
       accessToken: string;
       organizationId: string;
     };
+
+export type SignUpResponse = {
+  accessToken: string;
+  user: User;
+  orgId: string;
+  organizationName: string;
+};
 
 export type SessionResponse = {
   accessToken: string;

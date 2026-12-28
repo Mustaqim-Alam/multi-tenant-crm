@@ -13,9 +13,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+import { siteConfig } from "@/config/site";
+
 export const metadata: Metadata = {
-  title: "Dealvine",
-  description: "Grow every deal, from first lead to close.",
+  title: {
+    default: siteConfig.name,               // browser tab on "/": "Dealvine"
+    template: `%s | ${siteConfig.name}`,    // other pages: "Log in | Dealvine"
+  },
+  description: siteConfig.description,
 };
 
 export default function RootLayout({
@@ -24,8 +29,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+    // Font variables go on <html>: globals.css sets the font on html, and a CSS
+    // variable is only visible on the element that defines it and its children
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className="antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>
