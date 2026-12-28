@@ -49,7 +49,7 @@ async function registerOrganization({
         email: normalizedEmail,
         passwordHash,
       });
-      
+
       const slug = await generateUniqueSlug(client, organizationName);
 
       const org = await authRepository.createOrganization(client, {
@@ -64,8 +64,6 @@ async function registerOrganization({
         description: DEFAULT_ROLES.owner.description,
       });
 
-     
-      
       await authRepository.grantAllPermissions(client, ownerRoleId);
 
       const adminRoleId = await authRepository.createSystemRole(client, {
@@ -99,7 +97,7 @@ async function registerOrganization({
 
       return { user, org };
     });
-    } catch (error) {
+  } catch (error) {
     if (error.code === "23505") {
       if (
         error.constraint === "users_email_key" ||
@@ -121,7 +119,16 @@ async function registerOrganization({
     ipAddress,
   });
 
-  return { ...session, organization: created.org, user: created.user };
+  return {
+    ...session,
+    organization: created.org,
+    user: {
+      id: created.user.id,
+      firstName: created.user.first_name,
+      lastName: created.user.last_name,
+      email: created.user.email,
+    },
+  };
 }
 
 module.exports = { registerOrganization };
