@@ -7,6 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, refreshAccessToken, setAccessToken } from "@/lib/api-client";
 import type { Me } from "@/types/api";
 
@@ -25,6 +26,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [me, setMe] = useState<Me | null>(null);
+  const queryClient = useQueryClient();
 
   const loadMe = useCallback(async () => {
     try {
@@ -34,8 +36,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessToken(null);
       setMe(null);
       setStatus("unauthenticated");
+      queryClient.clear();
     }
-  }, []);
+  }, [queryClient]);
 
   //On the page load the in-memory token is gone, so swap the refresh cookie for a new one
   useEffect(() => {
@@ -48,10 +51,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   //called after loggin, select-org, signup and accept-invite
   const startSession = useCallback(
     async (token: string) => {
+      // New session (maybe another user or org): drop the old cached data so
+      // pages never show the previous org's members, leads, ...
+      queryClient.clear();
       setAccessToken(token);
       await loadMe();
     },
-    [loadMe],
+    [loadMe, queryClient],
   );
 
   const logout = useCallback(async () => {

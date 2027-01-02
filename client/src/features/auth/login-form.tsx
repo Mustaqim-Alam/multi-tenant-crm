@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { siteConfig } from "@/config/site";
+import { getAfterLogin } from "@/features/auth/after-login";
 import { useAuth } from "@/features/auth/auth-provider";
 import { api, ApiError } from "@/lib/api-client";
 import type { LoginResponse } from "@/types/api";
@@ -41,7 +42,7 @@ export function LoginForm() {
 
   // Already logged in? Skip the form.
   useEffect(() => {
-    if (status === "authenticated") router.replace("/dashboard");
+    if (status === "authenticated") router.replace(getAfterLogin());
   }, [status, router]);
 
   async function onSubmit(values: LoginValues) {
@@ -66,7 +67,7 @@ export function LoginForm() {
       }
 
       await startSession(res.accessToken);
-      router.replace("/dashboard");
+      router.replace(getAfterLogin());
     } catch (err) {
       toast.error(
         err instanceof ApiError ? err.message : "Something went wrong",

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, ApiError } from "@/lib/api-client";
+import { getAfterLogin } from "@/features/auth/after-login";
 import { useAuth } from "@/features/auth/auth-provider";
 import type { OrgOption, SessionResponse } from "@/types/api";
 
@@ -37,7 +38,7 @@ export default function SelectOrgPage() {
       });
       sessionStorage.removeItem("orgSelection");
       await startSession(res.accessToken);
-      router.replace("/dashboard");
+      router.replace(getAfterLogin());
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Something went wrong");
       // preAuthToken expired (5 min): start over
